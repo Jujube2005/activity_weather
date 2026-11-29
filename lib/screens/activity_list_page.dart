@@ -18,9 +18,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
   Future<void> _openAddActivityForm() async {
     final result = await Navigator.push<Map<String, String>>(
       context,
-      MaterialPageRoute(
-        builder: (context) => const ActivityFormPage(),
-      ),
+      MaterialPageRoute(builder: (context) => const ActivityFormPage()),
     );
 
     if (result != null && mounted) {
@@ -35,6 +33,15 @@ class _ActivityListPageState extends State<ActivityListPage> {
     }
   }
 
+  // เมธอดทดสอบแก้ไขรายการแรก
+  void _testUpdateFirstActivity() {
+    if (_store.activities.isEmpty) return;
+
+    final firstActivity = _store.activities.first;
+
+    _store.updateById(firstActivity.id, 'เดินเล่นในสวน');
+  }
+
   @override
   void dispose() {
     _store.dispose();
@@ -44,19 +51,26 @@ class _ActivityListPageState extends State<ActivityListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // AppBar อยู่ตรงนี้ ภายใน Scaffold
       appBar: AppBar(
         title: const Text('กิจกรรม'),
+        actions: [
+          IconButton(
+            onPressed: _testUpdateFirstActivity,
+            icon: const Icon(Icons.edit),
+            tooltip: 'ทดสอบแก้ไขรายการแรก',
+          ),
+        ],
       ),
 
+      // ListenableBuilder อยู่ใน body
       body: ListenableBuilder(
         listenable: _store,
         builder: (context, child) {
           final activities = _store.activities;
 
           if (activities.isEmpty) {
-            return const Center(
-              child: Text('ยังไม่มีกิจกรรม'),
-            );
+            return const Center(child: Text('ยังไม่มีกิจกรรม'));
           }
 
           return ListView.builder(
