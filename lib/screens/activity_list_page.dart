@@ -15,10 +15,13 @@ class ActivityListPage extends StatefulWidget {
 class _ActivityListPageState extends State<ActivityListPage> {
   final ActivityStore _store = ActivityStore();
 
+  // เพิ่มกิจกรรม
   Future<void> _openAddActivityForm() async {
     final result = await Navigator.push<Map<String, String>>(
       context,
-      MaterialPageRoute(builder: (context) => const ActivityFormPage()),
+      MaterialPageRoute(
+        builder: (context) => const ActivityFormPage(),
+      ),
     );
 
     if (result != null && mounted) {
@@ -33,13 +36,25 @@ class _ActivityListPageState extends State<ActivityListPage> {
     }
   }
 
-  // เมธอดทดสอบแก้ไขรายการแรก
+  // แก้ไขกิจกรรมรายการแรก
   void _testUpdateFirstActivity() {
     if (_store.activities.isEmpty) return;
 
     final firstActivity = _store.activities.first;
 
-    _store.updateById(firstActivity.id, 'เดินเล่นในสวน');
+    _store.updateById(
+      firstActivity.id,
+      'เดินเล่นในสวน',
+    );
+  }
+
+  // ลบกิจกรรมรายการที่สอง
+  void _testRemoveSecondActivity() {
+    if (_store.activities.length < 2) return;
+
+    final secondActivity = _store.activities[1];
+
+    _store.removeById(secondActivity.id);
   }
 
   @override
@@ -51,7 +66,6 @@ class _ActivityListPageState extends State<ActivityListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // AppBar อยู่ตรงนี้ ภายใน Scaffold
       appBar: AppBar(
         title: const Text('กิจกรรม'),
         actions: [
@@ -60,17 +74,23 @@ class _ActivityListPageState extends State<ActivityListPage> {
             icon: const Icon(Icons.edit),
             tooltip: 'ทดสอบแก้ไขรายการแรก',
           ),
+          IconButton(
+            onPressed: _testRemoveSecondActivity,
+            icon: const Icon(Icons.delete),
+            tooltip: 'ทดสอบลบรายการที่สอง',
+          ),
         ],
       ),
 
-      // ListenableBuilder อยู่ใน body
       body: ListenableBuilder(
         listenable: _store,
         builder: (context, child) {
           final activities = _store.activities;
 
           if (activities.isEmpty) {
-            return const Center(child: Text('ยังไม่มีกิจกรรม'));
+            return const Center(
+              child: Text('ยังไม่มีกิจกรรม'),
+            );
           }
 
           return ListView.builder(
