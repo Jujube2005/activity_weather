@@ -1,6 +1,6 @@
 
 import 'package:flutter/material.dart';
-import 'activity_store.dart';
+import '../state/activity_store.dart';
 
 class ActivityFormPage extends StatefulWidget {
   const ActivityFormPage({super.key});
@@ -14,8 +14,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
   final _titleController = TextEditingController();
   final _noteController = TextEditingController();
-
-  final ActivityStore _activityStore = ActivityStore();
 
   String? _selectedCategory;
 
@@ -36,60 +34,59 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
   void dispose() {
     _titleController.dispose();
     _noteController.dispose();
-    _activityStore.dispose();
     super.dispose();
   }
 
- Future<void> _saveDraft() async {
-  if (_isBusy) return;
+  Future<void> _saveDraft() async {
+    if (_isBusy) return;
 
-  // 1. ตรวจสอบข้อมูล
-  if (!_formKey.currentState!.validate()) {
-    return;
-  }
-
-  // 2. แสดงสถานะกำลังตรวจสอบ
-  setState(() {
-    _isChecking = true;
-  });
-
-  await Future.delayed(const Duration(milliseconds: 500));
-
-  if (!mounted) return;
-
-  // 3. แสดงสถานะกำลังรอ
-  setState(() {
-    _isChecking = false;
-    _isLoading = true;
-  });
-
-  try {
-    // 4. จำลองการบันทึกข้อมูล
-    await _activityStore.fakeSubmit(fail: false);
-  } finally {
-    // 5. ปิด Loading
-    if (mounted) {
-      setState(() {
-        _isLoading = false;
-      });
+    // 1. ตรวจสอบข้อมูล
+    if (!_formKey.currentState!.validate()) {
+      return;
     }
+
+    // 2. แสดงสถานะกำลังตรวจสอบ
+    setState(() {
+      _isChecking = true;
+    });
+
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    if (!mounted) return;
+
+    // 3. แสดงสถานะกำลังรอ
+    setState(() {
+      _isChecking = false;
+      _isLoading = true;
+    });
+
+    try {
+      // 4. จำลองการส่งข้อมูล
+      await fakeSubmit(fail: false);
+    } finally {
+      // 5. หยุด Loading
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+
+    if (!mounted) return;
+
+    // 6. เตรียมข้อมูลส่งกลับหน้ารายการ
+    final result = <String, String>{
+      'title': _titleController.text.trim(),
+      'date': DateTime.now().toString().substring(0, 10),
+      'detail': _noteController.text.trim().isEmpty
+          ? _selectedCategory!
+          : _noteController.text.trim(),
+      'category': _selectedCategory!,
+    };
+
+    // 7. กลับไปหน้ารายการ
+    Navigator.pop(context, result);
   }
-
-  if (!mounted) return;
-
-  // 6. เตรียมข้อมูลส่งกลับหน้ารายการ
-  final result = <String, String>{
-    'title': _titleController.text.trim(),
-    'date': DateTime.now().toString().substring(0, 10),
-    'detail': _noteController.text.trim().isEmpty
-        ? _selectedCategory!
-        : _noteController.text.trim(),
-    'category': _selectedCategory!,
-  };
-
-  // 7. กลับไปหน้ารายการทันที
-  Navigator.pop(context, result);
-}
 
   @override
   Widget build(BuildContext context) {
@@ -105,7 +102,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                // ชื่อกิจกรรม
                 TextFormField(
                   controller: _titleController,
                   enabled: !_isBusy,
@@ -131,7 +127,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
                 const SizedBox(height: 16),
 
-                // หมวดหมู่
                 DropdownButtonFormField<String>(
                   initialValue: _selectedCategory,
                   decoration: const InputDecoration(
@@ -162,7 +157,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
                 const SizedBox(height: 16),
 
-                // หมายเหตุ
                 TextFormField(
                   controller: _noteController,
                   enabled: !_isBusy,
@@ -184,7 +178,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
                 const SizedBox(height: 24),
 
-                // ปุ่มยกเลิกและบันทึก
                 Row(
                   children: [
                     Expanded(
