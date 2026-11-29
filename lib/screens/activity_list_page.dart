@@ -36,27 +36,6 @@ class _ActivityListPageState extends State<ActivityListPage> {
     }
   }
 
-  // แก้ไขกิจกรรมรายการแรก
-  void _testUpdateFirstActivity() {
-    if (_store.activities.isEmpty) return;
-
-    final firstActivity = _store.activities.first;
-
-    _store.updateById(
-      firstActivity.id,
-      'เดินเล่นในสวน',
-    );
-  }
-
-  // ลบกิจกรรมรายการที่สอง
-  void _testRemoveSecondActivity() {
-    if (_store.activities.length < 2) return;
-
-    final secondActivity = _store.activities[1];
-
-    _store.removeById(secondActivity.id);
-  }
-
   @override
   void dispose() {
     _store.dispose();
@@ -68,18 +47,6 @@ class _ActivityListPageState extends State<ActivityListPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('กิจกรรม'),
-        actions: [
-          IconButton(
-            onPressed: _testUpdateFirstActivity,
-            icon: const Icon(Icons.edit),
-            tooltip: 'ทดสอบแก้ไขรายการแรก',
-          ),
-          IconButton(
-            onPressed: _testRemoveSecondActivity,
-            icon: const Icon(Icons.delete),
-            tooltip: 'ทดสอบลบรายการที่สอง',
-          ),
-        ],
       ),
 
       body: ListenableBuilder(
