@@ -40,43 +40,56 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     super.dispose();
   }
 
-  // กดบันทึกและเริ่มกระบวนการทำงาน
-  Future<void> _saveDraft() async {
-    if (_isBusy) return;
+ Future<void> _saveDraft() async {
+  if (_isBusy) return;
 
-    // ขั้นตอนที่ 1: ตรวจสอบข้อมูล
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+  // 1. ตรวจสอบข้อมูล
+  if (!_formKey.currentState!.validate()) {
+    return;
+  }
 
-    // ขั้นตอนที่ 2: แสดงกำลังตรวจสอบข้อมูล
-    setState(() {
-      _isChecking = true;
-    });
+  // 2. แสดงสถานะกำลังตรวจสอบ
+  setState(() {
+    _isChecking = true;
+  });
 
-    // จำลองช่วงเวลาตรวจสอบข้อมูล
-    await Future.delayed(const Duration(milliseconds: 500));
+  await Future.delayed(const Duration(milliseconds: 500));
 
-    if (!mounted) return;
+  if (!mounted) return;
 
-    // ขั้นตอนที่ 3: แสดงสถานะกำลังรอ
-    setState(() {
-      _isChecking = false;
-      _isLoading = true;
-    });
+  // 3. แสดงสถานะกำลังรอ
+  setState(() {
+    _isChecking = false;
+    _isLoading = true;
+  });
 
-    try {
-      // จำลองการส่งข้อมูลและรอ 1 วินาที
-      await _activityStore.fakeSubmit(fail: false);
-    } finally {
-      // หยุด Loading และเปิดปุ่มอีกครั้ง
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+  try {
+    // 4. จำลองการบันทึกข้อมูล
+    await _activityStore.fakeSubmit(fail: false);
+  } finally {
+    // 5. ปิด Loading
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
     }
   }
+
+  if (!mounted) return;
+
+  // 6. เตรียมข้อมูลส่งกลับหน้ารายการ
+  final result = <String, String>{
+    'title': _titleController.text.trim(),
+    'date': DateTime.now().toString().substring(0, 10),
+    'detail': _noteController.text.trim().isEmpty
+        ? _selectedCategory!
+        : _noteController.text.trim(),
+    'category': _selectedCategory!,
+  };
+
+  // 7. กลับไปหน้ารายการทันที
+  Navigator.pop(context, result);
+}
 
   @override
   Widget build(BuildContext context) {
