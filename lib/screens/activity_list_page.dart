@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../state/activity_store.dart';
@@ -17,13 +16,20 @@ class _ActivityListPageState extends State<ActivityListPage> {
 
   // เพิ่มกิจกรรม
   Future<void> _openAddActivityForm() async {
-  await Navigator.push<void>(
-    context,
-    MaterialPageRoute<void>(
-      builder: (context) => ActivityFormPage(store: _store),
-    ),
-  );
-}
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => ActivityFormPage(store: _store)),
+    );
+
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('เพิ่มกิจกรรมสำเร็จ'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -34,9 +40,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('กิจกรรม'),
-      ),
+      appBar: AppBar(title: const Text('กิจกรรม')),
 
       body: ListenableBuilder(
         listenable: _store,
@@ -44,9 +48,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
           final activities = _store.activities;
 
           if (activities.isEmpty) {
-            return const Center(
-              child: Text('ยังไม่มีกิจกรรม'),
-            );
+            return const Center(child: Text('ยังไม่มีกิจกรรม'));
           }
 
           return ListView.builder(
@@ -73,10 +75,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(activity.title),
-                      Text(activity.date),
-                    ],
+                    children: [Text(activity.title), Text(activity.date)],
                   ),
                 ),
               );

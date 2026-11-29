@@ -66,12 +66,10 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     });
 
     try {
-      // 4. จำลองการส่งข้อมูล
       await fakeSubmit(fail: false);
 
       if (!mounted) return;
 
-      // เพิ่มกิจกรรมเข้า ActivityStore
       widget.store.add(
         Activity(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -83,9 +81,7 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
         ),
       );
 
-      setState(() {
-        _resultMessage = 'บันทึกสำเร็จ';
-      });
+      _resultMessage = 'บันทึกสำเร็จ';
     } catch (e) {
       if (!mounted) return;
 
@@ -93,13 +89,16 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
         _resultMessage = 'บันทึกไม่สำเร็จ';
       });
     } finally {
-      // 5. หยุด Loading
       if (mounted) {
         setState(() {
           _isLoading = false;
         });
       }
     }
+
+    if (!mounted) return;
+
+    Navigator.pop(context, true);
   }
 
   @override
