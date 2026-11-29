@@ -1,9 +1,11 @@
-
 import 'package:flutter/material.dart';
+
 import '../state/activity_store.dart';
 
 class ActivityFormPage extends StatefulWidget {
-  const ActivityFormPage({super.key});
+  final ActivityStore store;
+
+  const ActivityFormPage({super.key, required this.store});
 
   @override
   State<ActivityFormPage> createState() => _ActivityFormPageState();
@@ -19,6 +21,8 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
   bool _isChecking = false;
   bool _isLoading = false;
+
+  String? _resultMessage;
 
   bool get _isBusy => _isChecking || _isLoading;
 
@@ -48,6 +52,7 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     // 2. แสดงสถานะกำลังตรวจสอบ
     setState(() {
       _isChecking = true;
+      _resultMessage = null;
     });
 
     await Future.delayed(const Duration(milliseconds: 500));
@@ -63,6 +68,30 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     try {
       // 4. จำลองการส่งข้อมูล
       await fakeSubmit(fail: false);
+
+      if (!mounted) return;
+
+      // เพิ่มกิจกรรมเข้า ActivityStore
+      widget.store.add(
+        Activity(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          title: _titleController.text.trim(),
+          date: DateTime.now().toString().substring(0, 10),
+          detail: _noteController.text.trim().isEmpty
+              ? _selectedCategory!
+              : _noteController.text.trim(),
+        ),
+      );
+
+      setState(() {
+        _resultMessage = 'บันทึกสำเร็จ';
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _resultMessage = 'บันทึกไม่สำเร็จ';
+      });
     } finally {
       // 5. หยุด Loading
       if (mounted) {
@@ -71,30 +100,12 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
         });
       }
     }
-
-    if (!mounted) return;
-
-    // 6. เตรียมข้อมูลส่งกลับหน้ารายการ
-    final result = <String, String>{
-      'title': _titleController.text.trim(),
-      'date': DateTime.now().toString().substring(0, 10),
-      'detail': _noteController.text.trim().isEmpty
-          ? _selectedCategory!
-          : _noteController.text.trim(),
-      'category': _selectedCategory!,
-    };
-
-    // 7. กลับไปหน้ารายการ
-    Navigator.pop(context, result);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('เพิ่มกิจกรรม'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('เพิ่มกิจกรรม'), centerTitle: true),
       body: Stack(
         children: [
           Form(
@@ -177,6 +188,19 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                 ),
 
                 const SizedBox(height: 24),
+
+                // 6. แสดงผลลัพธ์
+                if (_resultMessage != null) ...[
+                  Text(
+                    _resultMessage!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 Row(
                   children: [

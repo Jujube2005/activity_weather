@@ -17,24 +17,13 @@ class _ActivityListPageState extends State<ActivityListPage> {
 
   // เพิ่มกิจกรรม
   Future<void> _openAddActivityForm() async {
-    final result = await Navigator.push<Map<String, String>>(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ActivityFormPage(),
-      ),
-    );
-
-    if (result != null && mounted) {
-      _store.add(
-        Activity(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
-          title: result['title']!,
-          date: result['date']!,
-          detail: result['detail']!,
-        ),
-      );
-    }
-  }
+  await Navigator.push<void>(
+    context,
+    MaterialPageRoute<void>(
+      builder: (context) => ActivityFormPage(store: _store),
+    ),
+  );
+}
 
   @override
   void dispose() {
