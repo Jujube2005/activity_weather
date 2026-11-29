@@ -1,5 +1,7 @@
+
 import 'package:flutter/material.dart';
 
+import '../state/activity_store.dart';
 import 'activity_detail_page.dart';
 import 'activity_form_page.dart';
 
@@ -11,95 +13,87 @@ class ActivityListPage extends StatefulWidget {
 }
 
 class _ActivityListPageState extends State<ActivityListPage> {
-  final List<Map<String, String>> activities = [
-    {
-      'title': 'เที่ยวรอบโลก',
-      'date': '27 ต.ค. 2026',
-      'detail': 'เดินทางทั่วโลก 80 วัน',
-    },
-    {'title': 'หาหมอ', 'date': '26 ต.ค. 2026', 'detail': 'เจ็บข้อมือขวา'},
-    {
-      'title': 'เดินชมจันทร์บนท้องฟ้ายามรัตติกาลแบบหมาป่าเดียวดาย',
-      'date': '25 ต.ค. 2026',
-      'detail': 'เดินชมจันทร์แบบหมาป่าเดียวดาย วูฟฟฟฟ',
-    },
-    {
-      'title': 'เดินชมธรรมชาติในสวนสาธารณะคนเดียวเหงาๆ',
-      'date': '24 ต.ค. 2026',
-      'detail': 'เดินในสวน',
-    },
-    {'title': 'อ่านหนังสือ', 'date': '23 ต.ค. 2026', 'detail': 'อ่าน 20 นาที'},
-    {'title': 'ออกกำลัง', 'date': '22 ต.ค. 2026', 'detail': 'ยืดกล้ามเนื้อ'},
-    {
-      'title': 'ร้องเพลงชาติ',
-      'date': '21 ต.ค. 2026',
-      'detail': 'ร้องเพลงชาติหน้าเสาธง',
-    },
-    {
-      'title': 'ทิงเซี่ย',
-      'date': '20 ต.ค. 2026',
-      'detail': 'เขียนตามคำบอกภาษาจีน',
-    },
-    {
-      'title': 'อาบน้ำใหญ่',
-      'date': '19 ต.ค. 2026',
-      'detail': 'อาบน้ำใหญ่ประจำสัปดาห์ สระผม นวดผม หมักผม ขัดผิวหน้า ขัดตัว',
-    },
-    {
-      'title': 'ซักผ้า',
-      'date': '18 ต.ค. 2026',
-      'detail': 'แบกตะกร้าไปซักผ้าที่ร้านซักหน้าซอยหอ',
-    },
-  ];
+  final ActivityStore _store = ActivityStore();
 
   Future<void> _openAddActivityForm() async {
     final result = await Navigator.push<Map<String, String>>(
       context,
-      MaterialPageRoute(builder: (context) => const ActivityFormPage()),
+      MaterialPageRoute(
+        builder: (context) => const ActivityFormPage(),
+      ),
     );
 
-    if (result != null) {
-      setState(() {
-        activities.add(result);
-      });
+    if (result != null && mounted) {
+      _store.add(
+        Activity(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          title: result['title']!,
+          date: result['date']!,
+          detail: result['detail']!,
+        ),
+      );
     }
+  }
+
+  @override
+  void dispose() {
+    _store.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('กิจกรรม')),
+      appBar: AppBar(
+        title: const Text('กิจกรรม'),
+      ),
 
-      body: activities.isEmpty
-          ? const Center(child: Text('ยังไม่มีกิจกรรม'))
-          : ListView.builder(
-              itemCount: activities.length,
-              itemBuilder: (context, index) {
-                final activity = activities[index];
+      body: ListenableBuilder(
+        listenable: _store,
+        builder: (context, child) {
+          final activities = _store.activities;
 
-                return InkWell(
-                  onTap: () {
-                    Navigator.push<void>(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (context) =>
-                            ActivityDetailPage(activity: activity),
+          if (activities.isEmpty) {
+            return const Center(
+              child: Text('ยังไม่มีกิจกรรม'),
+            );
+          }
+
+          return ListView.builder(
+            itemCount: activities.length,
+            itemBuilder: (context, index) {
+              final activity = activities[index];
+
+              return InkWell(
+                onTap: () {
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (context) => ActivityDetailPage(
+                        activity: {
+                          'title': activity.title,
+                          'date': activity.date,
+                          'detail': activity.detail,
+                        },
                       ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(activity['title']!),
-                        Text(activity['date']!),
-                      ],
                     ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(activity.title),
+                      Text(activity.date),
+                    ],
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
+          );
+        },
+      ),
 
       floatingActionButton: FloatingActionButton(
         onPressed: _openAddActivityForm,

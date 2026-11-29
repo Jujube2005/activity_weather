@@ -1,35 +1,57 @@
 import 'package:flutter/foundation.dart';
 
-class ActivityStore extends ChangeNotifier {
-  final List<String> _titles = [];
+class Activity {
+  final String id;
+  final String title;
+  final String date;
+  final String detail;
 
-  List<String> get titles => List.unmodifiable(_titles);
-
-  void add(String title) {
-    _titles.add(title);
-    notifyListeners();
-  }
-
-  void updateAt(int index, String title) {
-    if (index < 0 || index >= _titles.length) return;
-    _titles[index] = title;
-    notifyListeners();
-  }
-
-  void removeAt(int index) {
-    if (index < 0 || index >= _titles.length) return;
-    _titles.removeAt(index);
-    notifyListeners();
-  }
-
-
+  const Activity({
+    required this.id,
+    required this.title,
+    required this.date,
+    required this.detail,
+  });
 }
 
-    Future<void> fakeSubmit({required bool fail}) async {
-    await Future.delayed(const Duration(seconds: 1));
+class ActivityStore extends ChangeNotifier {
+  final List<Activity> _activities = [];
 
-    if (fail) {
-      throw Exception('เกิดข้อผิดพลาดในการส่งข้อมูล');
-    }
+  List<Activity> get activities => List.unmodifiable(_activities);
+
+  void add(Activity activity) {
+    _activities.add(activity);
+    notifyListeners();
   }
 
+  void updateById(String id, String newTitle) {
+    final index = _activities.indexWhere((activity) => activity.id == id);
+
+    if (index == -1) return;
+
+    final oldActivity = _activities[index];
+
+    _activities[index] = Activity(
+      id: oldActivity.id,
+      title: newTitle,
+      date: oldActivity.date,
+      detail: oldActivity.detail,
+    );
+
+    notifyListeners();
+  }
+
+  void removeById(String id) {
+    _activities.removeWhere((activity) => activity.id == id);
+
+    notifyListeners();
+  }
+}
+
+Future<void> fakeSubmit({required bool fail}) async {
+  await Future.delayed(const Duration(seconds: 1));
+
+  if (fail) {
+    throw Exception('เกิดข้อผิดพลาดในการส่งข้อมูล');
+  }
+}
