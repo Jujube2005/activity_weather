@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'activity_store.dart';
 
 class ActivityFormPage extends StatefulWidget {
   const ActivityFormPage({super.key});
@@ -13,7 +15,14 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
   final _titleController = TextEditingController();
   final _noteController = TextEditingController();
 
+  final ActivityStore _activityStore = ActivityStore();
+
   String? _selectedCategory;
+
+  bool _isChecking = false;
+  bool _isLoading = false;
+
+  bool get _isBusy => _isChecking || _isLoading;
 
   final List<String> _categories = const [
     'ออกกำลังกาย',
@@ -27,26 +36,46 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
   void dispose() {
     _titleController.dispose();
     _noteController.dispose();
+    _activityStore.dispose();
     super.dispose();
   }
 
-  void _saveDraft() {
-    // ถ้าข้อมูลไม่ผ่าน จะไม่ปิดฟอร์มและไม่ส่งข้อมูลกลับ
+  // กดบันทึกและเริ่มกระบวนการทำงาน
+  Future<void> _saveDraft() async {
+    if (_isBusy) return;
+
+    // ขั้นตอนที่ 1: ตรวจสอบข้อมูล
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final result = <String, String>{
-      'title': _titleController.text.trim(),
-      'date': DateTime.now().toString().substring(0, 10),
-      'detail': _noteController.text.trim().isEmpty
-          ? _selectedCategory!
-          : _noteController.text.trim(),
-      'category': _selectedCategory!,
-    };
+    // ขั้นตอนที่ 2: แสดงกำลังตรวจสอบข้อมูล
+    setState(() {
+      _isChecking = true;
+    });
 
-    // ส่งข้อมูลกลับไปยังหน้ารายการ
-    Navigator.pop(context, result);
+    // จำลองช่วงเวลาตรวจสอบข้อมูล
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    if (!mounted) return;
+
+    // ขั้นตอนที่ 3: แสดงสถานะกำลังรอ
+    setState(() {
+      _isChecking = false;
+      _isLoading = true;
+    });
+
+    try {
+      // จำลองการส่งข้อมูลและรอ 1 วินาที
+      await _activityStore.fakeSubmit(fail: false);
+    } finally {
+      // หยุด Loading และเปิดปุ่มอีกครั้ง
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -54,87 +83,176 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('เพิ่มกิจกรรม'),
+        centerTitle: true,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            TextFormField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'ชื่อกิจกรรม',
-                hintText: 'เช่น เดินเล่น',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                final title = (value ?? '').trim();
+      body: Stack(
+        children: [
+          Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                // ชื่อกิจกรรม
+                TextFormField(
+                  controller: _titleController,
+                  enabled: !_isBusy,
+                  decoration: const InputDecoration(
+                    labelText: 'ชื่อกิจกรรม',
+                    hintText: 'เช่น เดินเล่น',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) {
+                    final title = (value ?? '').trim();
 
-                if (title.isEmpty) {
-                  return 'กรุณาใส่ชื่อกิจกรรม';
-                }
+                    if (title.isEmpty) {
+                      return 'กรุณาใส่ชื่อกิจกรรม';
+                    }
 
-                if (title.length > 60) {
-                  return 'ชื่อต้องไม่เกิน 60 ตัวอักษร';
-                }
+                    if (title.length > 60) {
+                      return 'ชื่อต้องไม่เกิน 60 ตัวอักษร';
+                    }
 
-                return null;
-              },
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 16),
+
+                // หมวดหมู่
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedCategory,
+                  decoration: const InputDecoration(
+                    labelText: 'เลือกหมวดหมู่',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _categories.map((category) {
+                    return DropdownMenuItem<String>(
+                      value: category,
+                      child: Text(category),
+                    );
+                  }).toList(),
+                  onChanged: _isBusy
+                      ? null
+                      : (value) {
+                          setState(() {
+                            _selectedCategory = value;
+                          });
+                        },
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'กรุณาเลือกหมวดหมู่';
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 16),
+
+                // หมายเหตุ
+                TextFormField(
+                  controller: _noteController,
+                  enabled: !_isBusy,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'หมายเหตุ',
+                    hintText: 'กรอกรายละเอียดเพิ่มเติม',
+                    border: OutlineInputBorder(),
+                    alignLabelWithHint: true,
+                  ),
+                  validator: (value) {
+                    if ((value ?? '').length > 240) {
+                      return 'หมายเหตุต้องไม่เกิน 240 ตัวอักษร';
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 24),
+
+                // ปุ่มยกเลิกและบันทึก
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _isBusy
+                            ? null
+                            : () {
+                                Navigator.pop(context);
+                              },
+                        child: const Text('ยกเลิก'),
+                      ),
+                    ),
+
+                    const SizedBox(width: 12),
+
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: _isBusy ? null : _saveDraft,
+                        child: const Text('บันทึก'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
+          ),
 
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'หมวดหมู่',
-                border: OutlineInputBorder(),
-              ),
-              items: _categories.map((category) {
-                return DropdownMenuItem<String>(
-                  value: category,
-                  child: Text(category),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  _selectedCategory = value;
-                });
-              },
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'กรุณาเลือกหมวดหมู่';
-                }
-
-                return null;
-              },
+          // Overlay แสดงสถานะระหว่างทำงาน
+          if (_isBusy) ...[
+            ModalBarrier(
+              color: Colors.black.withValues(alpha: 0.25),
+              dismissible: false,
             ),
-            const SizedBox(height: 16),
 
-            TextFormField(
-              controller: _noteController,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'หมายเหตุ (ไม่บังคับ)',
-                hintText: 'กรอกรายละเอียดเพิ่มเติม',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
+            Center(
+              child: Container(
+                width: 230,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_isChecking) ...[
+                      const Icon(
+                        Icons.fact_check_outlined,
+                        color: Colors.green,
+                        size: 48,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'กำลังตรวจสอบข้อมูล...',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16),
+                      ),
+                    ],
+
+                    if (_isLoading) ...[
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'กำลังบันทึกข้อมูล',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'กรุณารอสักครู่...',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              validator: (value) {
-                if ((value ?? '').length > 240) {
-                  return 'หมายเหตุต้องไม่เกิน 240 ตัวอักษร';
-                }
-
-                return null;
-              },
-            ),
-            const SizedBox(height: 24),
-
-            ElevatedButton(
-              onPressed: _saveDraft,
-              child: const Text('บันทึกฉบับร่าง'),
             ),
           ],
-        ),
+        ],
       ),
     );
   }

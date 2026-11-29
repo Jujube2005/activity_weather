@@ -21,12 +21,14 @@ class ActivityStore extends ChangeNotifier {
     _titles.removeAt(index);
     notifyListeners();
   }
-}
 
-  Future<void> fakeSubmit({required bool fail}) async {
+    Future<void> fakeSubmit({required bool fail}) async {
     await Future.delayed(const Duration(seconds: 1));
 
     if (fail) {
       throw Exception('เกิดข้อผิดพลาดในการส่งข้อมูล');
     }
   }
+}
+
+
