@@ -2,6 +2,7 @@ import 'package:activity_weather/screens/auth_actions.dart';
 import 'package:activity_weather/screens/profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:activity_weather/rls_probe_page.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
@@ -166,6 +167,15 @@ class _AuthPageState extends State<AuthPage> {
               ElevatedButton(
                 onPressed: _openProfile,
                 child: const Text('My Profile'),
+              ),
+
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RlsProbePage()),
+                  );
+                },
+                child: const Text('เปิดหน้าทดสอบ RLS'),
               ),
 
               const SizedBox(height: 8),
