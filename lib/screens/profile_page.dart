@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../data/profile_repository.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -11,17 +11,17 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final ProfileRepository _repository =
-      ProfileRepository(Supabase.instance.client);
+  final ProfileRepository _repository = ProfileRepository(
+    Supabase.instance.client,
+  );
 
-  final TextEditingController _nameController =
-      TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
 
-  final TextEditingController _cityController =
-      TextEditingController();
+  final TextEditingController _cityController = TextEditingController();
 
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isLoggingOut = false;
 
   String? _errorMessage;
   String? _statusMessage;
@@ -92,6 +92,24 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _logout() async {
+    setState(() {
+      _isLoggingOut = true;
+      _errorMessage = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signOut();
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = error.toString();
+        _isLoggingOut = false;
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -117,11 +135,14 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
+        leading: IconButton(
+          tooltip: 'กลับไปหน้ากิจกรรม',
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.arrow_back),
+        ),
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(),
-            )
+          ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -129,10 +150,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 children: [
                   const Text(
                     'My Profile',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 24),
@@ -163,28 +181,34 @@ class _ProfilePageState extends State<ProfilePage> {
                   if (_errorMessage != null)
                     Text(
                       _errorMessage!,
-                      style: const TextStyle(
-                        color: Colors.red,
-                      ),
+                      style: const TextStyle(color: Colors.red),
                     ),
 
                   // Success Message
                   if (_statusMessage != null)
                     Text(
                       _statusMessage!,
-                      style: const TextStyle(
-                        color: Colors.green,
-                      ),
+                      style: const TextStyle(color: Colors.green),
                     ),
 
                   const SizedBox(height: 16),
 
                   // Save Button
                   ElevatedButton(
-                    onPressed: _isSaving ? null : _saveProfile,
+                    onPressed: _isSaving || _isLoggingOut ? null : _saveProfile,
                     child: _isSaving
                         ? const CircularProgressIndicator()
                         : const Text('Save Profile'),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  OutlinedButton.icon(
+                    onPressed: _isLoggingOut ? null : _logout,
+                    icon: const Icon(Icons.logout),
+                    label: _isLoggingOut
+                        ? const Text('กำลังออกจากระบบ...')
+                        : const Text('ออกจากระบบ'),
                   ),
                 ],
               ),

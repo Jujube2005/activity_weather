@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../state/activity_store.dart';
+import '../data/activity_repository.dart';
 
 class ActivityFormPage extends StatefulWidget {
-  final ActivityStore store;
+  final ActivityRepository repository;
+  final ActivityRecord? activity;
 
-  const ActivityFormPage({super.key, required this.store});
+  const ActivityFormPage({super.key, required this.repository, this.activity});
 
   @override
   State<ActivityFormPage> createState() => _ActivityFormPageState();
@@ -19,12 +20,11 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
   String? _selectedCategory;
 
-  bool _isChecking = false;
   bool _isLoading = false;
 
   String? _resultMessage;
 
-  bool get _isBusy => _isChecking || _isLoading;
+  bool get _isBusy => _isLoading;
 
   final List<String> _categories = const [
     'ออกกำลังกาย',
@@ -35,6 +35,17 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    final activity = widget.activity;
+    if (activity != null) {
+      _titleController.text = activity.title;
+      _noteController.text = activity.note ?? '';
+      _selectedCategory = activity.category;
+    }
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _noteController.dispose();
@@ -43,50 +54,39 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
 
   Future<void> _saveDraft() async {
     if (_isBusy) return;
-
-    // 1. ตรวจสอบข้อมูล
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    // 2. แสดงสถานะกำลังตรวจสอบ
     setState(() {
-      _isChecking = true;
+      _isLoading = true;
       _resultMessage = null;
     });
 
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    if (!mounted) return;
-
-    // 3. แสดงสถานะกำลังรอ
-    setState(() {
-      _isChecking = false;
-      _isLoading = true;
-    });
-
     try {
-      await fakeSubmit(fail: false);
-
-      if (!mounted) return;
-
-      widget.store.add(
-        Activity(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
+      final note = _noteController.text.trim();
+      final activity = widget.activity;
+      if (activity == null) {
+        await widget.repository.createActivity(
           title: _titleController.text.trim(),
-          date: DateTime.now().toString().substring(0, 10),
-          detail: _noteController.text.trim().isEmpty
-              ? _selectedCategory!
-              : _noteController.text.trim(),
-        ),
-      );
+          category: _selectedCategory!,
+          note: note.isEmpty ? null : note,
+        );
+      } else {
+        await widget.repository.updateActivity(
+          id: activity.id,
+          title: _titleController.text.trim(),
+          category: _selectedCategory!,
+          note: note.isEmpty ? null : note,
+        );
+      }
 
-      _resultMessage = 'บันทึกสำเร็จ';
+      if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _resultMessage = 'บันทึกไม่สำเร็จ';
+        _resultMessage = 'บันทึกไม่สำเร็จ: $e';
       });
     } finally {
       if (mounted) {
@@ -95,16 +95,15 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
         });
       }
     }
-
-    if (!mounted) return;
-
-    Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('เพิ่มกิจกรรม'), centerTitle: true),
+      appBar: AppBar(
+        title: Text(widget.activity == null ? 'เพิ่มกิจกรรม' : 'แก้ไขกิจกรรม'),
+        centerTitle: true,
+      ),
       body: Stack(
         children: [
           Form(
@@ -219,7 +218,9 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                     Expanded(
                       child: ElevatedButton(
                         onPressed: _isBusy ? null : _saveDraft,
-                        child: const Text('บันทึก'),
+                        child: Text(
+                          widget.activity == null ? 'บันทึก' : 'บันทึกการแก้ไข',
+                        ),
                       ),
                     ),
                   ],
@@ -246,20 +247,6 @@ class _ActivityFormPageState extends State<ActivityFormPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_isChecking) ...[
-                      const Icon(
-                        Icons.fact_check_outlined,
-                        color: Colors.green,
-                        size: 48,
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'กำลังตรวจสอบข้อมูล...',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16),
-                      ),
-                    ],
-
                     if (_isLoading) ...[
                       const CircularProgressIndicator(),
                       const SizedBox(height: 20),

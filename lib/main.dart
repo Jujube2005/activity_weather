@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'screens/activity_list_page.dart';
 import 'state/auth_page.dart';
 
 Future<void> main() async {
@@ -24,6 +26,17 @@ Future<void> main() async {
     publishableKey: supabasePublishableKey,
   );
 
+  try {
+    final response = await Supabase.instance.client
+        .from('profiles')
+        .select('id')
+        .limit(1);
+
+    debugPrint('SUPABASE TEST SUCCESS: $response');
+  } catch (e) {
+    debugPrint('SUPABASE TEST ERROR: $e');
+  }
+
   runApp(const MyApp());
 }
 
@@ -32,9 +45,17 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    final auth = Supabase.instance.client.auth;
+
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: AuthPage(),
+      home: StreamBuilder<AuthState>(
+        stream: auth.onAuthStateChange,
+        builder: (context, snapshot) {
+          final session = snapshot.data?.session ?? auth.currentSession;
+          return session == null ? const AuthPage() : const ActivityListPage();
+        },
+      ),
     );
   }
 }

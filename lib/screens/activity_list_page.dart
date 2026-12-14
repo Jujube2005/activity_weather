@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../state/activity_store.dart';
+import '../data/activity_repository.dart';
+import '../rls_probe_page.dart';
 import 'activity_detail_page.dart';
 import 'activity_form_page.dart';
+import 'profile_page.dart';
 
 class ActivityListPage extends StatefulWidget {
   const ActivityListPage({super.key});
@@ -12,80 +15,205 @@ class ActivityListPage extends StatefulWidget {
 }
 
 class _ActivityListPageState extends State<ActivityListPage> {
-  final ActivityStore _store = ActivityStore();
+  final ActivityRepository _repository = ActivityRepository();
+  List<ActivityRecord> _activities = const [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
-  // เพิ่มกิจกรรม
-  Future<void> _openAddActivityForm() async {
-    final result = await Navigator.push<bool>(
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final activities = await _repository.listActivities();
+      if (!mounted) return;
+      setState(() => _activities = activities);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _openActivityForm({ActivityRecord? activity}) async {
+    final saved = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (context) => ActivityFormPage(store: _store)),
+      MaterialPageRoute(
+        builder: (_) =>
+            ActivityFormPage(repository: _repository, activity: activity),
+      ),
     );
-
-    if (result == true && mounted) {
+    if (saved == true && mounted) {
+      await _reload();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('เพิ่มกิจกรรมสำเร็จ'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            activity == null ? 'เพิ่มกิจกรรมสำเร็จ' : 'แก้ไขกิจกรรมสำเร็จ',
+          ),
+          duration: const Duration(seconds: 2),
         ),
       );
     }
   }
 
-  @override
-  void dispose() {
-    _store.dispose();
-    super.dispose();
+  Future<void> _deleteActivity(ActivityRecord activity) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ลบกิจกรรม'),
+        content: Text('ต้องการลบ “${activity.title}” หรือไม่?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('ยกเลิก'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ลบ'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await _repository.deleteActivity(activity.id);
+      await _reload();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('ลบกิจกรรมไม่สำเร็จ: $error')));
+    }
+  }
+
+  void _openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProfilePage()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = Supabase.instance.client.auth.currentUser;
+    final accountName = user?.email ?? user?.id ?? 'ไม่พบผู้ใช้';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('กิจกรรม')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('กิจกรรม'),
+            Text(
+              'กำลังเข้าสู่ระบบ: $accountName',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RlsProbePage()),
+            ),
+            tooltip: 'ทดสอบ RLS',
+            icon: const Icon(Icons.security),
+          ),
+          IconButton(
+            onPressed: _openProfile,
+            tooltip: 'โปรไฟล์',
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: _reload,
+                      child: const Text('ลองอีกครั้ง'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : _activities.isEmpty
+          ? const Center(child: Text('ยังไม่มีกิจกรรม'))
+          : RefreshIndicator(
+              onRefresh: _reload,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                itemCount: _activities.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final activity = _activities[index];
+                  final date = activity.startedAt.toLocal().toString();
+                  final detail = activity.note?.isNotEmpty == true
+                      ? activity.note!
+                      : activity.category;
 
-      body: ListenableBuilder(
-        listenable: _store,
-        builder: (context, child) {
-          final activities = _store.activities;
-
-          if (activities.isEmpty) {
-            return const Center(child: Text('ยังไม่มีกิจกรรม'));
-          }
-
-          return ListView.builder(
-            itemCount: activities.length,
-            itemBuilder: (context, index) {
-              final activity = activities[index];
-
-              return InkWell(
-                onTap: () {
-                  Navigator.push<void>(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (context) => ActivityDetailPage(
-                        activity: {
-                          'title': activity.title,
-                          'date': activity.date,
-                          'detail': activity.detail,
-                        },
-                      ),
+                  return ListTile(
+                    title: Text(activity.title),
+                    subtitle: Text(
+                      '${activity.category} • ${date.substring(0, 16)}',
+                    ),
+                    onTap: () {
+                      Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ActivityDetailPage(
+                            activity: {
+                              'title': activity.title,
+                              'date': date.substring(0, 16),
+                              'detail': detail,
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                    trailing: Wrap(
+                      spacing: 0,
+                      children: [
+                        IconButton(
+                          tooltip: 'แก้ไข',
+                          onPressed: () =>
+                              _openActivityForm(activity: activity),
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                        IconButton(
+                          tooltip: 'ลบ',
+                          onPressed: () => _deleteActivity(activity),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ],
                     ),
                   );
                 },
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [Text(activity.title), Text(activity.date)],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
-
+              ),
+            ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _openAddActivityForm,
+        onPressed: () => _openActivityForm(),
+        tooltip: 'เพิ่มกิจกรรม',
         child: const Icon(Icons.add),
       ),
     );
