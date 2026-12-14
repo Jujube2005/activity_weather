@@ -1,60 +1,84 @@
 
-import 'package:sqflite/sqflite.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-// READ: อ่านเฉพาะกิจกรรมของผู้ใช้ที่เข้าสู่ระบบ
-Future<List<Map<String, Object?>>> listActivities(
-  Database db,
-  String currentUserId,
-) async {
-  return db.query(
-    'activities',
-    where: 'user_id = ?',
-    whereArgs: [currentUserId],
-    orderBy: 'started_at DESC',
-  );
-}
+class ProfileRepository {
+  final SupabaseClient _client;
 
-// CREATE: เพิ่มกิจกรรม โดยกำหนดเจ้าของจาก User ID ของ Session
-Future<int> createActivity(
-  Database db,
-  Map<String, Object?> values,
-  String currentUserId,
-) async {
-  final row = Map<String, Object?>.from(values);
-  row.remove('id');
-  row['user_id'] = currentUserId;
+  ProfileRepository(this._client);
 
-  return db.insert('activities', row);
-}
+  // ตรวจสอบผู้ใช้ที่เข้าสู่ระบบ
+  String get _currentUserId {
+    final user = _client.auth.currentUser;
 
-// UPDATE: แก้ไขเฉพาะกิจกรรมที่เป็นของผู้ใช้
-Future<int> updateActivity(
-  Database db,
-  int id,
-  Map<String, Object?> values,
-  String currentUserId,
-) async {
-  final row = Map<String, Object?>.from(values);
-  row.remove('id');
-  row.remove('user_id');
+    if (user == null) {
+      throw Exception('กรุณาเข้าสู่ระบบก่อนใช้งาน');
+    }
 
-  return db.update(
-    'activities',
-    row,
-    where: 'id = ? AND user_id = ?',
-    whereArgs: [id, currentUserId],
-  );
-}
+    return user.id;
+  }
 
-// DELETE: ลบเฉพาะกิจกรรมที่เป็นของผู้ใช้
-Future<int> deleteActivity(
-  Database db,
-  int id,
-  String currentUserId,
-) async {
-  return db.delete(
-    'activities',
-    where: 'id = ? AND user_id = ?',
-    whereArgs: [id, currentUserId],
-  );
+  // CREATE: สร้างข้อมูล Profile
+  Future<void> createProfile({
+    required String name,
+    String? city,
+  }) async {
+    final userId = _currentUserId;
+
+    await _client.from('profiles').insert({
+      'id': userId,
+      'display_name': name,
+      'preferred_city': city,
+    });
+  }
+
+  // READ: อ่านข้อมูล Profile
+  Future<Map<String, dynamic>?> readProfile() async {
+    final userId = _currentUserId;
+
+    return await _client
+        .from('profiles')
+        .select()
+        .eq('id', userId)
+        .maybeSingle();
+  }
+
+  // UPDATE: แก้ไขข้อมูล Profile
+  Future<void> updateProfile({
+    required String name,
+    String? city,
+  }) async {
+    final userId = _currentUserId;
+
+    await _client
+        .from('profiles')
+        .update({
+          'display_name': name,
+          'preferred_city': city,
+        })
+        .eq('id', userId);
+  }
+
+  // DELETE: ลบข้อมูล Profile
+  Future<void> deleteProfile() async {
+    final userId = _currentUserId;
+
+    await _client
+        .from('profiles')
+        .delete()
+        .eq('id', userId);
+  }
+
+  // CREATE หรือ UPDATE: บันทึกข้อมูล Profile
+  Future<void> saveProfile({
+    required String name,
+    String? city,
+  }) async {
+    final userId = _currentUserId;
+
+    await _client.from('profiles').upsert({
+      'id': userId,
+      'display_name': name,
+      'preferred_city': city,
+    });
+  }
 }
