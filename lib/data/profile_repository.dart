@@ -1,37 +1,60 @@
 
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:sqflite/sqflite.dart';
 
-class ProfileRepository {
-  ProfileRepository(this.client);
+// READ: อ่านเฉพาะกิจกรรมของผู้ใช้ที่เข้าสู่ระบบ
+Future<List<Map<String, Object?>>> listActivities(
+  Database db,
+  String currentUserId,
+) async {
+  return db.query(
+    'activities',
+    where: 'user_id = ?',
+    whereArgs: [currentUserId],
+    orderBy: 'started_at DESC',
+  );
+}
 
-  final SupabaseClient client;
+// CREATE: เพิ่มกิจกรรม โดยกำหนดเจ้าของจาก User ID ของ Session
+Future<int> createActivity(
+  Database db,
+  Map<String, Object?> values,
+  String currentUserId,
+) async {
+  final row = Map<String, Object?>.from(values);
+  row.remove('id');
+  row['user_id'] = currentUserId;
 
-  Future<Map<String, dynamic>?> readProfile() async {
-    final uid = client.auth.currentUser?.id;
+  return db.insert('activities', row);
+}
 
-    if (uid == null) return null;
+// UPDATE: แก้ไขเฉพาะกิจกรรมที่เป็นของผู้ใช้
+Future<int> updateActivity(
+  Database db,
+  int id,
+  Map<String, Object?> values,
+  String currentUserId,
+) async {
+  final row = Map<String, Object?>.from(values);
+  row.remove('id');
+  row.remove('user_id');
 
-    return await client
-        .from('profiles')
-        .select('display_name, preferred_city')
-        .eq('user_id', uid)
-        .maybeSingle();
-  }
+  return db.update(
+    'activities',
+    row,
+    where: 'id = ? AND user_id = ?',
+    whereArgs: [id, currentUserId],
+  );
+}
 
-  Future<void> saveProfile({
-    required String name,
-    required String? city,
-  }) async {
-    final uid = client.auth.currentUser?.id;
-
-    if (uid == null) {
-      throw StateError('กรุณาเข้าสู่ระบบก่อนบันทึก');
-    }
-
-    await client.from('profiles').upsert({
-      'user_id': uid,
-      'display_name': name,
-      'preferred_city': city,
-    });
-  }
+// DELETE: ลบเฉพาะกิจกรรมที่เป็นของผู้ใช้
+Future<int> deleteActivity(
+  Database db,
+  int id,
+  String currentUserId,
+) async {
+  return db.delete(
+    'activities',
+    where: 'id = ? AND user_id = ?',
+    whereArgs: [id, currentUserId],
+  );
 }
