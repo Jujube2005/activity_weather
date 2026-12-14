@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/activity_repository.dart';
 import '../data/profile_repository.dart';
-import '../rls_probe_page.dart';
+import '../test/rls_probe_page.dart';
 import 'activity_detail_page.dart';
 import 'activity_form_page.dart';
 import 'profile_page.dart';

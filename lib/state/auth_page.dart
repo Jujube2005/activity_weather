@@ -3,7 +3,7 @@ import 'package:activity_weather/screens/auth_actions.dart';
 import 'package:activity_weather/screens/profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:activity_weather/rls_probe_page.dart';
+import 'package:activity_weather/test/rls_probe_page.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
