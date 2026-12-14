@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/activity_repository.dart';
+import '../data/profile_repository.dart';
 import '../rls_probe_page.dart';
 import 'activity_detail_page.dart';
 import 'activity_form_page.dart';
@@ -16,14 +17,34 @@ class ActivityListPage extends StatefulWidget {
 
 class _ActivityListPageState extends State<ActivityListPage> {
   final ActivityRepository _repository = ActivityRepository();
+  final ProfileRepository _profileRepository = ProfileRepository(
+    Supabase.instance.client,
+  );
   List<ActivityRecord> _activities = const [];
   bool _isLoading = true;
   String? _errorMessage;
+  String? _profileDisplayName;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _loadProfileDisplayName();
+  }
+
+  Future<void> _loadProfileDisplayName() async {
+    try {
+      final profile = await _profileRepository.readProfile();
+      if (!mounted) return;
+      final displayName = profile?['display_name'] as String?;
+      setState(() {
+        _profileDisplayName = displayName?.trim().isNotEmpty == true
+            ? displayName!.trim()
+            : null;
+      });
+    } catch (_) {
+      // Keep the auth email as a fallback if profile data is unavailable.
+    }
   }
 
   Future<void> _reload() async {
@@ -95,17 +116,19 @@ class _ActivityListPageState extends State<ActivityListPage> {
     }
   }
 
-  void _openProfile() {
-    Navigator.push(
+  Future<void> _openProfile() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ProfilePage()),
     );
+    if (mounted) _loadProfileDisplayName();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser;
-    final accountName = user?.email ?? user?.id ?? 'ไม่พบผู้ใช้';
+    final accountName =
+        _profileDisplayName ?? user?.email ?? user?.id ?? 'ไม่พบผู้ใช้';
 
     return Scaffold(
       appBar: AppBar(
