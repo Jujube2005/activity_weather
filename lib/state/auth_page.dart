@@ -1,3 +1,4 @@
+
 import 'package:activity_weather/screens/auth_actions.dart';
 import 'package:activity_weather/screens/profile_page.dart';
 import 'package:flutter/material.dart';
@@ -12,19 +13,23 @@ class AuthPage extends StatefulWidget {
 }
 
 class _AuthPageState extends State<AuthPage> {
-  final AuthActions _authActions = AuthActions(Supabase.instance.client);
+  final AuthActions _authActions = AuthActions(
+    Supabase.instance.client,
+  );
 
-  bool _isAuthenticated = Supabase.instance.client.auth.currentSession != null;
+  final TextEditingController _emailController =
+      TextEditingController();
 
-  String? _statusMessage;
+  final TextEditingController _passwordController =
+      TextEditingController();
 
-  final TextEditingController _emailController = TextEditingController();
-
-  final TextEditingController _passwordController = TextEditingController();
+  bool _isAuthenticated =
+      Supabase.instance.client.auth.currentSession != null;
 
   bool _isLoading = false;
 
   String? _errorMessage;
+  String? _statusMessage;
 
   // สมัครสมาชิก
   Future<void> _signUp() async {
@@ -131,7 +136,19 @@ class _AuthPageState extends State<AuthPage> {
   void _openProfile() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const ProfilePage()),
+      MaterialPageRoute(
+        builder: (context) => const ProfilePage(),
+      ),
+    );
+  }
+
+  // เปิดหน้าทดสอบ RLS
+  void _openRlsProbe() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RlsProbePage(),
+      ),
     );
   }
 
@@ -145,103 +162,212 @@ class _AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Account Login')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (_isAuthenticated) ...[
-              const Text(
-                'Authenticated',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-
-              Text(
-                'Email: ${Supabase.instance.client.auth.currentUser?.email ?? ""}',
-              ),
-
-              const SizedBox(height: 20),
-
-              // ปุ่มเปิดหน้า Profile
-              ElevatedButton(
-                onPressed: _openProfile,
-                child: const Text('My Profile'),
-              ),
-
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const RlsProbePage()),
-                  );
-                },
-                child: const Text('เปิดหน้าทดสอบ RLS'),
-              ),
-
-              const SizedBox(height: 8),
-
-              ElevatedButton(
-                onPressed: _isLoading ? null : _signOut,
-                child: const Text('Sign Out'),
-              ),
-            ] else ...[
-              const Text(
-                'Welcome',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-
-              const SizedBox(height: 24),
-
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  border: OutlineInputBorder(),
+      appBar: AppBar(
+        title: const Text(
+          'Activity Weather',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(
+                  Icons.cloud_outlined,
+                  size: 64,
+                  color: Colors.blue,
                 ),
-              ),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              TextField(
-                controller: _passwordController,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              if (_errorMessage != null)
-                Text(_errorMessage!, style: const TextStyle(color: Colors.red)),
-
-              if (_statusMessage != null)
                 Text(
-                  _statusMessage!,
-                  style: const TextStyle(color: Colors.green),
-                ),
-
-              const SizedBox(height: 16),
-
-              if (_isLoading)
-                const CircularProgressIndicator()
-              else ...[
-                ElevatedButton(
-                  onPressed: _signUp,
-                  child: const Text('Sign Up'),
+                  _isAuthenticated
+                      ? 'เข้าสู่ระบบแล้ว'
+                      : 'ยินดีต้อนรับ',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
 
                 const SizedBox(height: 8),
 
-                ElevatedButton(
-                  onPressed: _signIn,
-                  child: const Text('Sign In'),
+                Text(
+                  _isAuthenticated
+                      ? 'คุณสามารถจัดการบัญชีของคุณได้'
+                      : 'กรุณาเข้าสู่ระบบเพื่อใช้งานแอปพลิเคชัน',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    color: Colors.grey,
+                  ),
                 ),
+
+                const SizedBox(height: 32),
+
+                if (_isAuthenticated) ...[
+                  const Text(
+                    'สถานะบัญชี',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Text(
+                    'อีเมล: ${Supabase.instance.client.auth.currentUser?.email ?? ""}',
+                    style: const TextStyle(fontSize: 15),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  SizedBox(
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      onPressed: _openProfile,
+                      icon: const Icon(Icons.person_outline),
+                      label: const Text(
+                        'จัดการ Profile',
+                        style: TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  OutlinedButton.icon(
+                    onPressed: _openRlsProbe,
+                    icon: const Icon(Icons.security),
+                    label: const Text('ทดสอบ RLS'),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ? null : _signOut,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('ออกจากระบบ'),
+                  ),
+                ] else ...[
+                  const Text(
+                    'เข้าสู่ระบบ (Login)',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'อีเมล',
+                      hintText: 'กรอกอีเมลของคุณ',
+                      prefixIcon: Icon(Icons.email_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'รหัสผ่าน',
+                      hintText: 'กรอกรหัสผ่าน',
+                      prefixIcon: Icon(Icons.lock_outline),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  if (_errorMessage != null)
+                    Text(
+                      _errorMessage!,
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 14,
+                      ),
+                    ),
+
+                  if (_statusMessage != null)
+                    Text(
+                      _statusMessage!,
+                      style: const TextStyle(
+                        color: Colors.green,
+                        fontSize: 14,
+                      ),
+                    ),
+
+                  const SizedBox(height: 16),
+
+                  SizedBox(
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _signIn,
+                      child: _isLoading
+                          ? const CircularProgressIndicator()
+                          : const Text(
+                              'เข้าสู่ระบบ',
+                              style: TextStyle(fontSize: 17),
+                            ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  const Divider(),
+
+                  const SizedBox(height: 16),
+
+                  const Text(
+                    'ยังไม่มีบัญชีใช่ไหม?',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  const Text(
+                    'สมัครสมาชิกเพื่อเริ่มใช้งาน',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey,
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _isLoading ? null : _signUp,
+                      child: const Text(
+                        'สมัครสมาชิก',
+                        style: TextStyle(fontSize: 16),
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ],
+            ),
+          ),
         ),
       ),
     );
