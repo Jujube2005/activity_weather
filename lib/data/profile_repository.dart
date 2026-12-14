@@ -1,4 +1,3 @@
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileRepository {
@@ -18,14 +17,11 @@ class ProfileRepository {
   }
 
   // CREATE: สร้างข้อมูล Profile
-  Future<void> createProfile({
-    required String name,
-    String? city,
-  }) async {
+  Future<void> createProfile({required String name, String? city}) async {
     final userId = _currentUserId;
 
     await _client.from('profiles').insert({
-      'id': userId,
+      'user_id': userId,
       'display_name': name,
       'preferred_city': city,
     });
@@ -37,46 +33,34 @@ class ProfileRepository {
 
     return await _client
         .from('profiles')
-        .select()
-        .eq('id', userId)
+        .select('user_id, display_name, preferred_city')
+        .eq('user_id', userId)
         .maybeSingle();
   }
 
   // UPDATE: แก้ไขข้อมูล Profile
-  Future<void> updateProfile({
-    required String name,
-    String? city,
-  }) async {
+  Future<void> updateProfile({required String name, String? city}) async {
     final userId = _currentUserId;
 
     await _client
         .from('profiles')
-        .update({
-          'display_name': name,
-          'preferred_city': city,
-        })
-        .eq('id', userId);
+        .update({'display_name': name, 'preferred_city': city})
+        .eq('user_id', userId);
   }
 
   // DELETE: ลบข้อมูล Profile
   Future<void> deleteProfile() async {
     final userId = _currentUserId;
 
-    await _client
-        .from('profiles')
-        .delete()
-        .eq('id', userId);
+    await _client.from('profiles').delete().eq('user_id', userId);
   }
 
   // CREATE หรือ UPDATE: บันทึกข้อมูล Profile
-  Future<void> saveProfile({
-    required String name,
-    String? city,
-  }) async {
+  Future<void> saveProfile({required String name, String? city}) async {
     final userId = _currentUserId;
 
     await _client.from('profiles').upsert({
-      'id': userId,
+      'user_id': userId,
       'display_name': name,
       'preferred_city': city,
     });
